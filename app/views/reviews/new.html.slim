@@ -1,0 +1,67 @@
+- content_for :title, "Ask OpenAI"
+
+.container
+  h1 Permission to Watch?
+
+  - if flash[:alert]
+    .alert= flash[:alert]
+
+  = form_with url: reviews_path, method: :post, multipart: true, local: true, data: { turbo: false }, class: "prompt-form" do |f|
+    .field
+      = f.text_field :prompt, placeholder: "Enter Move or TV title...", class: "field-input"
+
+    .field
+      .file-upload-wrapper
+        = f.file_field :image, accept: "image/*", class: "field-input", id: "image-upload"
+        label.file-upload-button for="image-upload"
+          span.file-upload-text +
+          span.file-upload-icon
+
+    .actions
+      = f.submit "Send", class: "submit-btn", id: "submit-btn"
+      .loading-spinner.hidden
+        .spinner
+
+  - if @result_text
+    .response-section
+      h2 Response
+      .response-content= @result_text
+
+  - if @error
+    .error-section
+      h2 Error
+      .error-content= @error
+
+javascript:
+  document.addEventListener('DOMContentLoaded', function() {
+    const fileInput = document.getElementById('image-upload');
+    const uploadButton = document.querySelector('.file-upload-button');
+    const uploadIcon = document.querySelector('.file-upload-icon');
+    const uploadText = document.querySelector('.file-upload-text');
+    const form = document.querySelector('.prompt-form');
+    const submitBtn = document.getElementById('submit-btn');
+    const loadingSpinner = document.querySelector('.loading-spinner');
+
+    fileInput.addEventListener('change', function() {
+      if (this.files && this.files.length > 0) {
+        uploadButton.classList.add('file-selected');
+        uploadText.textContent = this.files[0].name;
+      } else {
+        uploadButton.classList.remove('file-selected');
+        uploadText.textContent = '+';
+      }
+    });
+
+    form.addEventListener('submit', function() {
+      // Show loading spinner
+      loadingSpinner.classList.remove('hidden');
+      form.classList.add('loading');
+
+      // Disable submit button
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Processing...';
+
+      // Disable file input
+      fileInput.disabled = true;
+    });
+  });

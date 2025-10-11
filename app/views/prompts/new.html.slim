@@ -1,0 +1,47 @@
+- content_for :title, "Ask OpenAI"
+
+.container
+  h1 Permission to Watch?
+
+  - if flash[:alert]
+    .alert= flash[:alert]
+
+  = form_with url: prompts_path, method: :post, multipart: true, local: true, data: { turbo: false }, class: "prompt-form" do |f|
+    .field
+      = f.text_area :prompt, rows: 5, placeholder: "Enter Move or TV title...", class: "field-input"
+
+    .field
+      .file-upload-wrapper
+        = f.file_field :image, accept: "image/*", class: "field-input", id: "image-upload"
+        label.file-upload-button for="image-upload"
+          span.file-upload-icon
+
+    .actions
+      = f.submit "Send", class: "submit-btn"
+
+  - if @result_text
+    .response-section
+      h2 Response
+      .response-content= @result_text
+
+  - if @error
+    .error-section
+      h2 Error
+      .error-content= @error
+
+javascript:
+  document.addEventListener('DOMContentLoaded', function() {
+    const fileInput = document.getElementById('image-upload');
+    const uploadButton = document.querySelector('.file-upload-button');
+    const uploadIcon = document.querySelector('.file-upload-icon');
+
+    fileInput.addEventListener('change', function() {
+      if (this.files && this.files.length > 0) {
+        uploadButton.classList.add('file-selected');
+        uploadButton.title = this.files[0].name;
+      } else {
+        uploadButton.classList.remove('file-selected');
+        uploadButton.title = 'Choose Image';
+      }
+    });
+  });
