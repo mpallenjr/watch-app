@@ -1,17 +1,18 @@
 - content_for :title, "Permission to Watch?"
 
 .container
-  h1 Permission to Watch?
+  .logo-container
+    = image_tag "permission-to-watch.png", alt: "Permission to Watch", class: "logo"
 
   - if flash[:alert]
     .alert= flash[:alert]
 
   = form_with url: reviews_path, method: :post, local: true, data: { turbo: false }, class: "prompt-form" do |f|
     .field
-      = f.text_field :prompt, placeholder: "Enter movie or TV show title...", class: "field-input"
+      = f.text_field :prompt, placeholder: "Enter movie or TV show title...", class: "field-input", value: @error ? @prompt : nil
 
     .actions
-      = f.submit "Analyze", class: "submit-btn", id: "submit-btn"
+      = f.submit "Search", class: "submit-btn", id: "submit-btn"
       .loading-spinner.hidden
         .spinner
 
@@ -19,76 +20,87 @@
     .movie-review-modal
       .modal-content
         .close-btn ×
-        .movie-poster
+        .hero-banner
           - poster_url = @movie_data.dig("poster_url")
           - if poster_url.present?
-            img src=poster_url alt=@movie_data.dig("metadata", "title")
+            .banner-image style="background-image: url('#{poster_url}')"
           - else
-            .no-poster
-              .poster-placeholder
+            .banner-image.no-poster-banner
+              .banner-placeholder
                 .poster-icon 🎬
                 .poster-text No poster available
-        .movie-title= @movie_data.dig("metadata", "title")
-        .movie-year= @movie_data.dig("metadata", "year")
+        .movie-info-banner
+          .info-grid
+            .info-item
+              .info-label Title
+              .info-value= @movie_data.dig("metadata", "title")
+            .info-item
+              .info-label year
+              .info-value= @movie_data.dig("metadata", "year")
+            .info-item
+              .info-label rating
+              .info-value= @movie_data.dig("metadata", "mpa_rating")
+            .info-item
+              .info-label director
+              .info-value= @movie_data.dig("metadata", "director")
+            .info-item
+              .info-label runtime
+              .info-value= "#{@movie_data.dig('metadata', 'runtime_minutes')} min"
+            .info-item
+              .info-label cast
+              .info-value= @movie_data.dig("metadata", "cast")&.first(3)&.join(", ")
 
         .review-sections
-          .metadata-section
-            h3 Movie Details
-            .metadata-grid
-              .metadata-item
-                .label Director
-                .value= @movie_data.dig("metadata", "director")
-              .metadata-item
-                .label Runtime
-                .value= "#{@movie_data.dig('metadata', 'runtime_minutes')} min"
-              .metadata-item
-                .label Cast
-                .value= @movie_data.dig("metadata", "cast")&.join(", ")
+          .content-scores-section
+            h3 Content Analysis
+            - scores = @movie_data.dig("categorical_scores") || {}
+            - overall_score = scores["overall_content_score"]
+            - if overall_score
+              .content-score-item.highest-concern-item
+                .category-label Overall
+                .score-bar
+                  .score-fill style="width: #{overall_score * 10}%"
+                  .score-number= overall_score
+                .score-explanation= @movie_data.dig("analysis_by_category", "overall_content_score")
+                .highest-concern-insight= "#{@movie_data.dig('review', 'viewer_summary')&.split('.')&.first}."
+
+            .content-scores-grid
+              - scores.each do |category, score|
+                - next if category == "overall_content_score"
+                .content-score-item
+                  .category-label= category.titleize
+                  .score-bar
+                    .score-fill style="width: #{score * 10}%"
+                    .score-number= score
+                  .score-explanation= @movie_data.dig("analysis_by_category", category)
 
           .scores-section
             h3 Platform Ratings
             .scores-grid
               .score-item
                 .label Rotten Tomatoes
-                .score= "#{@movie_data.dig('aggregated_review', 'rotten_tomatoes', 'approval_percentage')}%"
+                .score= @movie_data.dig('aggregated_review', 'rotten_tomatoes', 'approval_percentage').present? ? "#{@movie_data.dig('aggregated_review', 'rotten_tomatoes', 'approval_percentage')}%" : "-"
               .score-item
                 .label Metacritic
-                .score= @movie_data.dig("aggregated_review", "metacritic", "score")
+                .score= @movie_data.dig("aggregated_review", "metacritic", "score").present? ? @movie_data.dig("aggregated_review", "metacritic", "score") : "-"
               .score-item
                 .label CinemaScore
-                .score= @movie_data.dig("aggregated_review", "cinema_score")
-
-          .content-scores-section
-            h3 Content Analysis
-            .content-scores-grid
-              - @movie_data.dig("categorical_scores")&.each do |category, score|
-                .content-score-item
-                  .category-label= category.humanize
-                  .score-bar
-                    .score-fill style="width: #{score * 10}%"
-                    .score-number= score
+                .score= @movie_data.dig("aggregated_review", "cinema_score").present? ? @movie_data.dig("aggregated_review", "cinema_score") : "-"
 
           .review-section
-            h3 Review Summary
-            .summary-text= @movie_data.dig("aggregated_review", "summary")
+            h3 Viewership Review
+            .viewership-summary= @movie_data.dig("review", "viewer_summary")
 
-            .strengths-weaknesses
-              .strengths
-                h4 Strengths
-                ul
-                  - @movie_data.dig("review", "strengths")&.each do |strength|
-                    li= strength
-
-              .weaknesses
-                h4 Weaknesses
-                ul
-                  - @movie_data.dig("review", "weaknesses")&.each do |weakness|
-                    li= weakness
+            .top-concerns
+              h4 Three Things
+              .concerns-grid
+                - @movie_data.dig("review", "parent_guidance")&.each do |guidance|
+                  .concern-card= guidance
 
   - if @error
     .error-section
-      h2 Error
-      .error-content= @error
+      h2 Whoops!
+      .error-content= raw(@error)
 
 javascript:
   document.addEventListener('DOMContentLoaded', function() {
@@ -97,12 +109,36 @@ javascript:
     const loadingSpinner = document.querySelector('.loading-spinner');
     const modal = document.querySelector('.movie-review-modal');
     const closeBtn = document.querySelector('.close-btn');
+    const inputField = document.querySelector('.field-input');
 
     form.addEventListener('submit', function() {
       loadingSpinner.classList.remove('hidden');
       form.classList.add('loading');
       submitBtn.disabled = true;
       submitBtn.textContent = 'Analyzing...';
+    });
+
+    document.addEventListener('click', function(e) {
+      if (e.target.classList.contains('suggestion-link')) {
+        e.preventDefault();
+        const title = e.target.getAttribute('data-title');
+        if (title && inputField) {
+          inputField.value = title;
+
+          loadingSpinner.classList.remove('hidden');
+          form.classList.add('loading');
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Analyzing...';
+
+          const suggestionLinks = document.querySelectorAll('.suggestion-link');
+          suggestionLinks.forEach(link => {
+            link.style.pointerEvents = 'none';
+            link.style.opacity = '0.6';
+          });
+
+          form.submit();
+        }
+      }
     });
 
     if (closeBtn) {

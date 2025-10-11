@@ -1,57 +1,71 @@
-/*
- * This is a manifest file that'll be compiled into application.css.
- *
- * With Propshaft, assets are served efficiently without preprocessing steps. You can still include
- * application-wide styles in this file, but keep in mind that CSS precedence will follow the standard
- * cascading order, meaning styles declared later in the document or manifest will override earlier ones,
- * depending on specificity.
- *
- * Consider organizing styles into separate files for maintainability.
- */
-
-/* Mobile-first responsive design */
 * {
   box-sizing: border-box;
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   line-height: 1.6;
   margin: 0;
   padding: 0;
   background-color: #f8f9fa;
   color: #333;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .container {
   max-width: 600px;
   margin: 0 auto;
   padding: 20px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.logo-container {
+  text-align: center;
+  margin-bottom: 20px;
+  max-width: 500px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.logo {
+  max-width: 300px;
+  height: auto;
 }
 
 h1 {
   font-size: 2rem;
-  font-weight: 600;
+  font-weight: 700;
   text-align: center;
   margin-bottom: 2rem;
   color: #2c3e50;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  letter-spacing: -0.02em;
 }
 
 h2 {
   font-size: 1.5rem;
-  font-weight: 500;
+  font-weight: 600;
   margin-top: 2rem;
   margin-bottom: 1rem;
   color: #34495e;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  letter-spacing: -0.01em;
 }
 
-/* Form styling */
 .prompt-form {
   background: white;
   padding: 2rem;
   border-radius: 12px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
   margin-bottom: 2rem;
+  max-width: 500px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .field {
@@ -72,9 +86,10 @@ h2 {
   border: 2px solid #e1e8ed;
   border-radius: 8px;
   font-size: 1rem;
-  font-family: inherit;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   transition: border-color 0.2s ease;
   background-color: #fff;
+  font-weight: 400;
 }
 
 .field-input:focus {
@@ -83,7 +98,6 @@ h2 {
   box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
 }
 
-/* Movie Review Modal */
 .movie-review-modal {
   position: fixed;
   top: 0;
@@ -101,9 +115,10 @@ h2 {
   margin: 20px auto;
   max-width: 900px;
   border-radius: 16px;
-  padding: 30px;
+  padding: 0;
   position: relative;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
 }
 
 .close-btn {
@@ -112,25 +127,189 @@ h2 {
   right: 20px;
   font-size: 2rem;
   cursor: pointer;
-  color: #666;
+  color: white;
   font-weight: bold;
   line-height: 1;
+  z-index: 10;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  background: rgba(0, 0, 0, 0.3);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
 }
 
 .close-btn:hover {
-  color: #333;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.5);
+  transform: scale(1.1);
+}
+
+.hero-banner {
+  width: 100%;
+  height: 220px;
+  position: relative;
+  overflow: hidden;
+}
+
+.banner-image {
+  width: 100%;
+  height: 300%;
+  background-size: 100% 100%;
+  background-position: center top;
+  background-repeat: no-repeat;
+  position: relative;
+  animation: bannerScroll 25s ease-in-out infinite;
+}
+
+@keyframes bannerScroll {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-66.67%);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.banner-image::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.4) 100%);
+}
+
+.no-poster-banner {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.banner-placeholder {
+  text-align: center;
+  color: white;
+  z-index: 1;
+}
+
+.banner-placeholder .poster-icon {
+  font-size: 64px;
+  margin-bottom: 12px;
+}
+
+.banner-placeholder .poster-text {
+  font-size: 16px;
+  opacity: 0.9;
+}
+
+.movie-info-banner {
+  background: white;
+  padding: 30px;
+  padding-bottom: 0;
+  border-top: 4px solid #000;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+.info-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.info-label {
+  font-size: 0.75rem;
+  color: #000;
+  text-transform: capitalize;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.info-value {
+  font-size: 0.95rem;
+  color: #2c3e50;
+  font-weight: 500;
+}
+
+.movie-header {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 20px;
+  align-items: flex-start;
 }
 
 .movie-poster {
-  text-align: center;
-  margin-bottom: 20px;
+  flex-shrink: 0;
 }
 
 .movie-poster img {
-  max-width: 200px;
-  max-height: 300px;
+  max-width: 150px;
+  max-height: 225px;
   border-radius: 8px;
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+}
+
+.movie-info {
+  flex: 1;
+}
+
+.movie-title-row {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 15px;
+  flex-wrap: wrap;
+}
+
+.movie-title {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #2c3e50;
+}
+
+.movie-year {
+  font-size: 1.2rem;
+  color: #7f8c8d;
+}
+
+.movie-rating {
+  font-size: 1rem;
+  color: #e74c3c;
+  font-weight: 600;
+  padding: 4px 8px;
+  background: #f8f9fa;
+  border-radius: 4px;
+}
+
+.movie-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.detail-item {
+  .label {
+    font-size: 0.8rem;
+    color: #7f8c8d;
+    text-transform: uppercase;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .value {
+    font-size: 0.9rem;
+    color: #2c3e50;
+  }
 }
 
 .no-poster {
@@ -177,7 +356,8 @@ h2 {
 
 .review-sections {
   display: grid;
-  gap: 30px;
+  gap: 15px;
+  padding: 0 30px 30px 30px;
 }
 
 .review-sections h3 {
@@ -187,9 +367,10 @@ h2 {
   margin-bottom: 15px;
   border-bottom: 2px solid #3498db;
   padding-bottom: 8px;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  letter-spacing: -0.01em;
 }
 
-/* Metadata Section */
 .metadata-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
@@ -217,7 +398,6 @@ h2 {
   font-size: 1rem;
 }
 
-/* Scores Section */
 .scores-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -245,7 +425,89 @@ h2 {
   font-weight: 700;
 }
 
-/* Content Scores Section */
+.highest-concern {
+  background: linear-gradient(135deg, #e74c3c, #c0392b);
+  color: white;
+  padding: 20px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 8px rgba(231, 76, 60, 0.3);
+}
+
+.concern-label {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.concern-score-bar {
+  position: relative;
+  background: rgba(255, 255, 255, 0.3);
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.concern-score-fill {
+  height: 100%;
+  background: white;
+  border-radius: 6px;
+  transition: width 0.3s ease;
+}
+
+.concern-score-number {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-weight: 700;
+  color: #e74c3c;
+  font-size: 0.9rem;
+}
+
+.concern-explanation {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+
+.highest-concern-item {
+  background: #f8f9fa;
+  padding: 20px;
+  border-radius: 8px;
+  border: 1px solid #e1e8ed;
+  margin-bottom: 20px;
+  border-left: 4px solid #e74c3c;
+}
+
+.highest-concern-item .category-label {
+  font-weight: 700;
+  color: #2c3e50;
+  margin-bottom: 12px;
+  font-size: 1.1rem;
+}
+
+.highest-concern-item .score-bar {
+  height: 10px;
+  margin-bottom: 12px;
+}
+
+.highest-concern-item .score-explanation {
+  font-size: 0.9rem;
+  margin-bottom: 10px;
+}
+
+.highest-concern-insight {
+  font-size: 0.85rem;
+  color: #3498db;
+  font-style: italic;
+  background: #ebf5fb;
+  padding: 8px;
+  border-radius: 4px;
+  border-left: 3px solid #3498db;
+}
+
 .content-scores-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -257,6 +519,7 @@ h2 {
   padding: 15px;
   border-radius: 8px;
   border: 1px solid #e1e8ed;
+  margin-bottom: 15px;
 }
 
 .category-label {
@@ -266,12 +529,16 @@ h2 {
   font-size: 0.95rem;
 }
 
+.score-explanation {
+  font-size: 0.85rem;
+  color: #5a6c7d;
+  margin-top: 8px;
+  line-height: 1.4;
+  font-style: italic;
+}
+
 .score-bar {
-  position: relative;
-  background: #e1e8ed;
-  height: 8px;
-  border-radius: 4px;
-  overflow: hidden;
+  display: none;
 }
 
 .score-fill {
@@ -282,24 +549,50 @@ h2 {
 }
 
 .score-number {
-  position: absolute;
-  right: 0;
-  top: -25px;
-  font-weight: 700;
-  color: #2c3e50;
-  font-size: 0.9rem;
+  display: none;
 }
 
-/* Review Section */
-.summary-text {
+.viewership-summary {
   background: #f8f9fa;
-  padding: 20px;
+  padding: 15px;
   border-radius: 8px;
-  border-left: 4px solid #27ae60;
-  font-style: italic;
-  color: #2c3e50;
-  margin-bottom: 20px;
+  border-left: 4px solid #3498db;
+  margin-bottom: 15px;
   line-height: 1.6;
+  font-size: 0.95rem;
+}
+
+.top-concerns h4 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 15px;
+  border-bottom: 2px solid #3498db;
+  padding-bottom: 8px;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.concerns-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 15px;
+}
+
+.concern-card {
+  background: linear-gradient(135deg, #3498db, #2980b9);
+  color: white;
+  padding: 20px;
+  border-radius: 12px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 1rem;
+  box-shadow: 0 4px 8px rgba(52, 152, 219, 0.3);
+  transition: transform 0.2s ease;
+}
+
+.concern-card:hover {
+  transform: translateY(-2px);
 }
 
 .strengths-weaknesses {
@@ -364,7 +657,6 @@ h2 {
   font-weight: bold;
 }
 
-/* Button styling */
 .submit-btn {
   width: 100%;
   background: linear-gradient(135deg, #3498db, #2980b9);
@@ -377,6 +669,8 @@ h2 {
   cursor: pointer;
   transition: all 0.2s ease;
   text-transform: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  letter-spacing: 0.01em;
 }
 
 .submit-btn:hover {
@@ -396,7 +690,6 @@ h2 {
   box-shadow: none;
 }
 
-/* Alert styling */
 .alert {
   background: #fff3cd;
   border: 1px solid #ffeaa7;
@@ -407,13 +700,21 @@ h2 {
   font-weight: 500;
 }
 
-/* Response styling */
 .response-section, .error-section {
   background: white;
   padding: 2rem;
   border-radius: 12px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
   margin-bottom: 1rem;
+}
+
+.error-section h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 15px;
+  border-bottom: 2px solid #3498db;
+  padding-bottom: 8px;
 }
 
 .response-content {
@@ -429,19 +730,35 @@ h2 {
 }
 
 .error-content {
-  background: #fdf2f2;
+  background: #f8f9fa;
   padding: 1.5rem;
   border-radius: 8px;
-  border-left: 4px solid #e74c3c;
+  border-left: 4px solid #3498db;
   white-space: pre-wrap;
   word-wrap: break-word;
-  font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   font-size: 0.95rem;
-  line-height: 1.5;
-  color: #c53030;
+  line-height: 1.6;
+  color: #2c3e50;
 }
 
-/* Loading state */
+.suggestion-link {
+  color: #3498db;
+  text-decoration: none;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+  display: inline-block;
+  margin: 2px 0;
+}
+
+.suggestion-link:hover {
+  background-color: #3498db;
+  color: white;
+  text-decoration: none;
+}
+
 .loading {
   opacity: 0.6;
   pointer-events: none;
@@ -452,7 +769,6 @@ h2 {
   cursor: not-allowed;
 }
 
-/* Loading spinner */
 .loading-spinner {
   display: flex;
   flex-direction: column;
@@ -488,7 +804,6 @@ h2 {
   text-align: center;
 }
 
-/* Responsive design */
 @media (max-width: 768px) {
   .container {
     padding: 15px;
@@ -534,7 +849,6 @@ h2 {
   }
 }
 
-/* Touch-friendly improvements */
 @media (hover: none) and (pointer: coarse) {
   .field-input {
     min-height: 44px;
@@ -550,7 +864,6 @@ h2 {
   }
 }
 
-/* Movies Index Page */
 .movies-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -611,8 +924,79 @@ h2 {
   color: #7f8c8d;
 }
 
-/* Mobile-specific improvements */
+@media (max-width: 768px) {
+  .hero-banner {
+    height: 180px;
+  }
+
+  .movie-info-banner {
+    padding: 20px;
+    padding-bottom: 0;
+  }
+
+  .info-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+  }
+
+  .review-sections {
+    padding: 0 20px 20px 20px;
+  }
+
+  .movie-header {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .movie-title-row {
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+  }
+
+  .movie-poster img {
+    max-width: 120px;
+    max-height: 180px;
+  }
+
+  .movie-details {
+    grid-template-columns: 1fr;
+    text-align: left;
+  }
+
+  .content-scores-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .scores-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .concerns-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 480px) {
+  .hero-banner {
+    height: 150px;
+  }
+
+  .movie-info-banner {
+    padding: 15px;
+    padding-bottom: 0;
+  }
+
+  .info-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .review-sections {
+    padding: 0 15px 15px 15px;
+  }
+
   .spinner {
     width: 32px;
     height: 32px;
@@ -625,7 +1009,7 @@ h2 {
 
   .modal-content {
     margin: 10px;
-    padding: 20px;
+    padding: 0;
     max-width: none;
   }
 
@@ -638,7 +1022,7 @@ h2 {
   }
 
   .scores-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: 1fr;
   }
 
   .content-scores-grid {
