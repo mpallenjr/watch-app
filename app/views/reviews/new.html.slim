@@ -1,4 +1,4 @@
-- content_for :title, "Ask OpenAI"
+- content_for :title, "Permission to Watch?"
 
 .container
   h1 Permission to Watch?
@@ -6,26 +6,84 @@
   - if flash[:alert]
     .alert= flash[:alert]
 
-  = form_with url: reviews_path, method: :post, multipart: true, local: true, data: { turbo: false }, class: "prompt-form" do |f|
+  = form_with url: reviews_path, method: :post, local: true, data: { turbo: false }, class: "prompt-form" do |f|
     .field
-      = f.text_field :prompt, placeholder: "Enter Move or TV title...", class: "field-input"
-
-    .field
-      .file-upload-wrapper
-        = f.file_field :image, accept: "image/*", class: "field-input", id: "image-upload"
-        label.file-upload-button for="image-upload"
-          span.file-upload-text +
-          span.file-upload-icon
+      = f.text_field :prompt, placeholder: "Enter movie or TV show title...", class: "field-input"
 
     .actions
-      = f.submit "Send", class: "submit-btn", id: "submit-btn"
+      = f.submit "Analyze", class: "submit-btn", id: "submit-btn"
       .loading-spinner.hidden
         .spinner
 
-  - if @result_text
-    .response-section
-      h2 Response
-      .response-content= @result_text
+  - if @movie_data
+    .movie-review-modal
+      .modal-content
+        .close-btn ×
+        .movie-poster
+          - poster_url = @movie_data.dig("poster_url")
+          - if poster_url.present?
+            img src=poster_url alt=@movie_data.dig("metadata", "title")
+          - else
+            .no-poster
+              .poster-placeholder
+                .poster-icon 🎬
+                .poster-text No poster available
+        .movie-title= @movie_data.dig("metadata", "title")
+        .movie-year= @movie_data.dig("metadata", "year")
+
+        .review-sections
+          .metadata-section
+            h3 Movie Details
+            .metadata-grid
+              .metadata-item
+                .label Director
+                .value= @movie_data.dig("metadata", "director")
+              .metadata-item
+                .label Runtime
+                .value= "#{@movie_data.dig('metadata', 'runtime_minutes')} min"
+              .metadata-item
+                .label Cast
+                .value= @movie_data.dig("metadata", "cast")&.join(", ")
+
+          .scores-section
+            h3 Platform Ratings
+            .scores-grid
+              .score-item
+                .label Rotten Tomatoes
+                .score= "#{@movie_data.dig('aggregated_review', 'rotten_tomatoes', 'approval_percentage')}%"
+              .score-item
+                .label Metacritic
+                .score= @movie_data.dig("aggregated_review", "metacritic", "score")
+              .score-item
+                .label CinemaScore
+                .score= @movie_data.dig("aggregated_review", "cinema_score")
+
+          .content-scores-section
+            h3 Content Analysis
+            .content-scores-grid
+              - @movie_data.dig("categorical_scores")&.each do |category, score|
+                .content-score-item
+                  .category-label= category.humanize
+                  .score-bar
+                    .score-fill style="width: #{score * 10}%"
+                    .score-number= score
+
+          .review-section
+            h3 Review Summary
+            .summary-text= @movie_data.dig("aggregated_review", "summary")
+
+            .strengths-weaknesses
+              .strengths
+                h4 Strengths
+                ul
+                  - @movie_data.dig("review", "strengths")&.each do |strength|
+                    li= strength
+
+              .weaknesses
+                h4 Weaknesses
+                ul
+                  - @movie_data.dig("review", "weaknesses")&.each do |weakness|
+                    li= weakness
 
   - if @error
     .error-section
@@ -34,34 +92,26 @@
 
 javascript:
   document.addEventListener('DOMContentLoaded', function() {
-    const fileInput = document.getElementById('image-upload');
-    const uploadButton = document.querySelector('.file-upload-button');
-    const uploadIcon = document.querySelector('.file-upload-icon');
-    const uploadText = document.querySelector('.file-upload-text');
     const form = document.querySelector('.prompt-form');
     const submitBtn = document.getElementById('submit-btn');
     const loadingSpinner = document.querySelector('.loading-spinner');
-
-    fileInput.addEventListener('change', function() {
-      if (this.files && this.files.length > 0) {
-        uploadButton.classList.add('file-selected');
-        uploadText.textContent = this.files[0].name;
-      } else {
-        uploadButton.classList.remove('file-selected');
-        uploadText.textContent = '+';
-      }
-    });
+    const modal = document.querySelector('.movie-review-modal');
+    const closeBtn = document.querySelector('.close-btn');
 
     form.addEventListener('submit', function() {
-      // Show loading spinner
       loadingSpinner.classList.remove('hidden');
       form.classList.add('loading');
-
-      // Disable submit button
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Processing...';
-
-      // Disable file input
-      fileInput.disabled = true;
+      submitBtn.textContent = 'Analyzing...';
     });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function() {
+        modal.style.display = 'none';
+      });
+    }
+
+    if (modal) {
+      modal.style.display = 'block';
+    }
   });

@@ -16,4 +16,5 @@ Rails.application.routes.draw do
   get "reviews", to: redirect("reviews/new")
 
   resources :reviews, only: [:new, :create]
+  resources :movies, only: [:index]
 end

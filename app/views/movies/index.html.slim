@@ -1,0 +1,25 @@
+- content_for :title, "Cached Movies"
+
+.container
+  h1 Cached Movies
+  p Total movies cached: #{@movies.count}
+
+  - if @movies.any?
+    .movies-grid
+      - @movies.each do |movie|
+        .movie-card
+          .movie-info
+            h3= movie.display_title
+            .year= movie.year
+            .director= movie.director || "Unknown Director"
+            .poster-status
+              - if movie.poster_url.present?
+                span.poster-available ✅ Poster Available
+              - else
+                span.poster-missing ❌ No Poster
+          - if movie.poster_url.present?
+            .movie-poster
+              img src=movie.poster_url alt=movie.title
+  - else
+    .no-movies
+      p No movies cached yet. Search for movies to build the cache!
