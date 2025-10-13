@@ -1,31 +1,35 @@
-class Movie < ApplicationRecord
+class Metadata < ApplicationRecord
+  self.table_name = 'metadata'
+
+  has_many :reviews, dependent: :destroy
+
   validates :title, presence: true
   validates :year, presence: true, numericality: { greater_than: 1800, less_than: 2100 }
 
   # Normalize title before saving
   before_save :normalize_title
 
-  # Find movie by title and year (case insensitive)
+  # Find metadata by title and year (case insensitive)
   def self.find_by_title_and_year(title, year)
     normalized_title = normalize_title_string(title)
     where("title = ? AND year = ?", normalized_title, year).first
   end
 
-  # Create or find movie with poster URL
+  # Create or find metadata with poster URL
   def self.find_or_create_with_poster(title, year, director = nil, poster_url = nil)
     normalized_title = normalize_title_string(title)
-    movie = find_by_title_and_year(title, year)
+    metadata = find_by_title_and_year(title, year)
 
-    if movie
+    if metadata
       # Update poster_url if we have a new one and the old one is nil
-      if poster_url.present? && movie.poster_url.blank?
-        movie.update(poster_url: poster_url)
+      if poster_url.present? && metadata.poster_url.blank?
+        metadata.update(poster_url: poster_url)
       end
       # Update director if we have a new one and the old one is nil
-      if director.present? && movie.director.blank?
-        movie.update(director: director)
+      if director.present? && metadata.director.blank?
+        metadata.update(director: director)
       end
-      movie
+      metadata
     else
       create(
         title: normalized_title,

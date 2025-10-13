@@ -14,14 +14,149 @@ class ReviewsController < ApplicationController
       return render :new
     end
 
-    api_key = ENV.fetch('OPENAI_API_KEY', '')
-    if api_key.blank? || api_key == 'sk-your-key-here'
-      @error = "OpenAI API key not configured. Please set OPENAI_API_KEY in your .env file."
+    # First, check if we already have a review for this title/year combination
+    cached_review = find_cached_review(@prompt)
+    if cached_review
+      Rails.logger.info "Caching: Serving cached review #{cached_review.id} for prompt '#{@prompt}'"
+      @movie_data = cached_review.complete_review_data
+      Rails.logger.info "Caching: Movie data keys: #{@movie_data.keys}"
+      Rails.logger.info "Caching: Metadata title: #{@movie_data.dig('metadata', 'title')}"
       return render :new
     end
 
+    # Check if this looks like a specific selection (contains year in parentheses)
+    if @prompt.match?(/\(\d{4}\)/) || @prompt.match?(/\d{4}/)
+      Rails.logger.info "Specific selection detected: '#{@prompt}' - proceeding directly to analysis"
+      perform_full_analysis(@prompt)
+      return render :new
+    end
+
+    # Try cheaper alternatives first for ambiguous searches
+    Rails.logger.info "💰 COST SAVINGS: Starting with FREE OMDB search for '#{@prompt}'"
+    omdb_suggestions = search_omdb_for_suggestions(@prompt)
+    if omdb_suggestions.any?
+      Rails.logger.info "💰 COST SAVINGS: Found suggestions via OMDB (FREE) - saved ~$0.06"
+      @error = handle_multiple_options_error(omdb_suggestions)
+      return render :new
+    end
+
+    # If OMDB fails, try GPT-4o-mini for suggestions
+    Rails.logger.info "💰 COST SAVINGS: Trying GPT-4o-mini (~$0.001) instead of GPT-4o (~$0.06)"
+    mini_suggestions = search_with_gpt4o_mini(@prompt)
+    if mini_suggestions.any?
+      Rails.logger.info "💰 COST SAVINGS: Found suggestions via GPT-4o-mini (~$0.001) - saved ~$0.059"
+      @error = handle_multiple_options_error(mini_suggestions)
+      return render :new
+    end
+
+    # Finally, use GPT-4o for full analysis
+    Rails.logger.info "💰 COST SAVINGS: Using GPT-4o (~$0.06) for full analysis - no cheaper alternatives found"
+    perform_full_analysis(@prompt)
+    render :new
+  end
+
+  private
+
+  def search_omdb_for_suggestions(prompt)
+    return [] if ENV['OMDB_API_KEY'].blank?
+
+    Rails.logger.info "OMDB: Searching for suggestions for '#{prompt}'"
+
+    # Clean the prompt for OMDB search
+    clean_prompt = prompt.gsub(/[()]/, '').strip
+
+    # Try OMDB search
+    search_query = URI.encode_www_form_component(clean_prompt)
+    search_url = "http://www.omdbapi.com/?apikey=#{ENV['OMDB_API_KEY']}&s=#{search_query}"
+
+    begin
+      response = HTTParty.get(search_url, timeout: 10)
+
+      if response.success? && response['Response'] == 'True' && response['Search']
+        results = response['Search']
+
+        # If we get multiple results, return them as suggestions
+        if results.length > 1
+          suggestions = results.map do |result|
+            title = result['Title']
+            year = result['Year']
+            "#{title} (#{year})"
+          end.uniq.first(5)
+
+          Rails.logger.info "OMDB: Found #{suggestions.length} suggestions: #{suggestions}"
+          return suggestions
+        end
+      end
+    rescue => e
+      Rails.logger.warn "OMDB search failed: #{e.message}"
+    end
+
+    []
+  end
+
+  def search_with_gpt4o_mini(prompt)
+    api_key = ENV.fetch('OPENAI_API_KEY', '')
+    return [] if api_key.blank? || api_key == 'sk-your-key-here'
+
+    Rails.logger.info "GPT-4o-mini: Searching for suggestions for '#{prompt}'"
+
+    # Simple prompt for suggestions only
+    user_message = "Find movies or TV shows with the title '#{prompt}'. If there are multiple versions, return ONLY a JSON array of suggestions like: [\"Title 1 (Year)\", \"Title 2 (Year)\", \"Title 3 (Year)\"]. If there's only one clear match, return an empty array []. Return ONLY the JSON array, no other text."
+
+    payload = {
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "user",
+          content: user_message
+        }
+      ],
+      temperature: 0.1,
+      max_tokens: 500
+    }
+
+    begin
+      response = HTTParty.post(
+        "https://api.openai.com/v1/chat/completions",
+        headers: {
+          "Authorization" => "Bearer #{api_key}",
+          "Content-Type" => "application/json"
+        },
+        body: payload.to_json,
+        timeout: 30
+      )
+
+      if response.success?
+        content = response.dig("choices", 0, "message", "content")
+
+        if content.present?
+          # Try to parse as JSON array
+          suggestions = JSON.parse(content) rescue []
+
+          if suggestions.is_a?(Array) && suggestions.any?
+            Rails.logger.info "GPT-4o-mini: Found #{suggestions.length} suggestions: #{suggestions}"
+            return suggestions.first(5)
+          end
+        end
+      end
+    rescue => e
+      Rails.logger.warn "GPT-4o-mini search failed: #{e.message}"
+    end
+
+    []
+  end
+
+  def perform_full_analysis(prompt)
+    api_key = ENV.fetch('OPENAI_API_KEY', '')
+    if api_key.blank? || api_key == 'sk-your-key-here'
+      @error = "OpenAI API key not configured. Please set OPENAI_API_KEY in your .env file."
+      return
+    end
+
+    Rails.logger.info "GPT-4o: Performing full analysis for '#{prompt}'"
+
     system_prompt = build_system_prompt
-    user_message = "Analyze this movie/TV show: '#{@prompt}'. IMPORTANT: If there are multiple versions of this title (like multiple Titanic movies, Star Wars films, etc.), you MUST return an error object with suggestions instead of trying to pick the 'best' one. Return: {\"error\": \"multiple_options\", \"message\": \"Multiple versions found\", \"suggestions\": [\"Title 1 (Year)\", \"Title 2 (Year)\", \"Title 3 (Year)\"]}. HOWEVER, if the user has specified a year (like 'Titanic (1953)' or 'Titanic 1997'), proceed with analysis of that specific version. Return ONLY the JSON response."
+    user_message = "Analyze this movie/TV show: '#{prompt}'. IMPORTANT: If there are multiple versions of this title (like multiple Titanic movies, Star Wars films, etc.), you MUST return an error object with suggestions instead of trying to pick the 'best' one. Return: {\"error\": \"multiple_options\", \"message\": \"Multiple versions found\", \"suggestions\": [\"Title 1 (Year)\", \"Title 2 (Year)\", \"Title 3 (Year)\"]}. HOWEVER, if the user has specified a year (like 'Titanic (1953)' or 'Titanic 1997'), proceed with analysis of that specific version. Return ONLY the JSON response."
 
     payload = {
       model: ENV.fetch("OPENAI_MODEL", "gpt-4o"),
@@ -44,7 +179,7 @@ class ReviewsController < ApplicationController
       response = HTTParty.post(
         "https://api.openai.com/v1/chat/completions",
         headers: {
-          "Authorization" => "Bearer #{ENV.fetch('OPENAI_API_KEY')}",
+          "Authorization" => "Bearer #{api_key}",
           "Content-Type" => "application/json"
         },
         body: payload.to_json,
@@ -61,12 +196,12 @@ class ReviewsController < ApplicationController
           else
             @error = handle_empty_response_error(@prompt)
           end
-          return render :new
+          return
         end
 
         if content.match?(/I will|I'll|Please wait|hold on|working on|gathering|searching/i)
           @error = "AI is still processing. Please try again in a moment."
-          return render :new
+          return
         end
 
         json_match = content.match(/```json\s*(\{.*?\})\s*```/m)
@@ -94,11 +229,17 @@ class ReviewsController < ApplicationController
               @movie_data = parsed_response
               poster_url = fetch_movie_poster(parsed_response.dig('metadata', 'title'), parsed_response.dig('metadata', 'year'))
               @movie_data['poster_url'] = poster_url
+
+              # Cache the review data
+              cache_review_data(parsed_response, poster_url)
             end
           else
             @movie_data = parsed_response
             poster_url = fetch_movie_poster(parsed_response.dig('metadata', 'title'), parsed_response.dig('metadata', 'year'))
             @movie_data['poster_url'] = poster_url
+
+            # Cache the review data
+            cache_review_data(parsed_response, poster_url)
           end
         else
           @error = "Invalid response format from AI. Please try again."
@@ -110,16 +251,60 @@ class ReviewsController < ApplicationController
     rescue => e
       @error = e.message
     end
-
-    render :new
   end
 
-  private
+  def find_cached_review(prompt)
+    # Extract title and year from prompt
+    title, year = extract_title_and_year(prompt)
+    Rails.logger.info "Caching: Looking for title='#{title}', year='#{year}' from prompt='#{prompt}'"
+
+    return nil unless title && year
+
+    # Find metadata record
+    metadata = Metadata.find_by_title_and_year(title, year)
+    Rails.logger.info "Caching: Found metadata=#{metadata&.id} for '#{title}' (#{year})"
+
+    return nil unless metadata
+
+    # Find existing review
+    review = Review.find_by_metadata(metadata)
+    Rails.logger.info "Caching: Found review=#{review&.id} for metadata=#{metadata.id}"
+
+    review
+  end
+
+  def extract_title_and_year(prompt)
+    # Try to extract year from various formats
+    year_match = prompt.match(/(\d{4})/)
+    year = year_match ? year_match[1].to_i : nil
+
+    # Extract title by removing year and cleaning up
+    title = prompt.gsub(/\(\d{4}\)/, '').gsub(/\d{4}/, '').strip
+    title = title.gsub(/[()]/, '').strip
+
+    return [title, year] if title.present?
+    [nil, nil]
+  end
+
+  def cache_review_data(api_response, poster_url)
+    return unless api_response&.dig('metadata', 'title') && api_response&.dig('metadata', 'year')
+
+    title = api_response['metadata']['title']
+    year = api_response['metadata']['year']
+
+    # Find or create metadata record
+    metadata = Metadata.find_or_create_with_poster(title, year, api_response['metadata']['director'], poster_url)
+
+    # Create review record if it doesn't exist
+    unless Review.find_by_metadata(metadata)
+      Review.create_from_api_response(metadata, api_response, poster_url)
+    end
+  end
 
   def fetch_movie_poster(title, year)
     return nil if title.blank?
 
-    cached_movie = Movie.find_by_title_and_year(title, year)
+    cached_movie = Metadata.find_by_title_and_year(title, year)
     if cached_movie&.poster_url.present?
       return cached_movie.poster_url
     end
@@ -128,7 +313,7 @@ class ReviewsController < ApplicationController
     poster_url = omdb_data[:poster_url]
     director = omdb_data[:director]
 
-    Movie.find_or_create_with_poster(title, year, director, poster_url)
+    Metadata.find_or_create_with_poster(title, year, director, poster_url)
 
     poster_url
   end
