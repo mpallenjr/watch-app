@@ -1,5 +1,22 @@
 - content_for :title, "Permission to Watch?"
 
+- content_for :head do
+  script type="application/ld+json"
+    | {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Watch App",
+        "description": "Get AI-powered Movie, Television, and Media reviews. Ensure you're prepared to give permission to watch.",
+        "url": "#{request.url}",
+        "applicationCategory": "Entertainment",
+        "operatingSystem": "Web Browser",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+
 .container
   .logo-container
     = image_tag "permission-to-watch.png", alt: "Permission to Watch", class: "logo"
@@ -17,6 +34,32 @@
         .spinner
 
   - if @movie_data
+    - content_for :head do
+      script type="application/ld+json"
+        | {
+            "@context": "https://schema.org",
+            "@type": "Review",
+            "itemReviewed": {
+              "@type": "Movie",
+              "name": "#{@movie_data.dig('metadata', 'title')}",
+              "datePublished": "#{@movie_data.dig('metadata', 'year')}",
+              "director": {
+                "@type": "Person",
+                "name": "#{@movie_data.dig('metadata', 'director')}"
+              },
+              "duration": "PT#{@movie_data.dig('metadata', 'runtime_minutes')}M"
+            },
+            "reviewRating": {
+              "@type": "Rating",
+              "ratingValue": "#{@movie_data.dig('categorical_scores', 'overall_content_score')}",
+              "bestRating": "10"
+            },
+            "author": {
+              "@type": "Organization",
+              "name": "Watch App AI"
+            },
+            "reviewBody": "#{@movie_data.dig('review', 'viewer_summary')}"
+          }
     .movie-review-modal
       .modal-content
         .close-btn ×

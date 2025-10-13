@@ -677,6 +677,7 @@ h2 {
   background: linear-gradient(135deg, #2980b9, #1f5f8b);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+  will-change: transform, box-shadow;
 }
 
 .submit-btn:active {
@@ -790,6 +791,7 @@ h2 {
   border-radius: 50%;
   animation: spin 1s linear infinite;
   margin-bottom: 12px;
+  will-change: transform;
 }
 
 @keyframes spin {

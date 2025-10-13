@@ -1,21 +1,31 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
-    <title><%= content_for(:title) || "Watch App" %></title>
+    <title><%= content_for(:title) || "Watch App - AI Movie Reviews" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="description" content="Get AI-powered Movie, Television, and Media reviews. Ensure you're prepared to give permission to watch.">
+    <meta name="keywords" content="movie reviews, AI reviews, film recommendations, movie analysis">
+    <meta name="author" content="Watch App">
+    <meta name="robots" content="index, follow">
+    <meta property="og:title" content="<%= content_for(:title) || 'Watch App - AI Movie Reviews' %>">
+    <meta property="og:description" content="Get AI-powered Movie, Television, and Media reviews. Ensure you're prepared to give permission to watch.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="<%= request.url %>">
+    <meta property="og:image" content="/icon.png">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="<%= content_for(:title) || 'Watch App - AI Movie Reviews' %>">
+    <meta name="twitter:description" content="Get AI-powered Movie, Television, and Media reviews. Ensure you're prepared to give permission to watch.">
+    <meta name="twitter:image" content="/icon.png">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
 
     <%= yield :head %>
 
-    <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
-    <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
-
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
     <%# Includes all stylesheet files in app/assets/stylesheets %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>

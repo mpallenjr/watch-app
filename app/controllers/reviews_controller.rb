@@ -21,7 +21,7 @@ class ReviewsController < ApplicationController
     end
 
     system_prompt = build_system_prompt
-    user_message = "Analyze this movie/TV show: '#{@prompt}'. If you cannot find information about this exact title, try searching for variations like '#{@prompt.titleize}', '#{@prompt} Netflix', '#{@prompt} 2025', '#{@prompt} animated', etc. This may be a recent release. IMPORTANT: Even if you only find basic information (title, year, genre, platform), still provide analysis with available data. Use 'N/A' for missing review scores. Return ONLY the JSON response with analysis based on whatever information you can find."
+    user_message = "Analyze this movie/TV show: '#{@prompt}'. IMPORTANT: If there are multiple versions of this title (like multiple Titanic movies, Star Wars films, etc.), you MUST return an error object with suggestions instead of trying to pick the 'best' one. Return: {\"error\": \"multiple_options\", \"message\": \"Multiple versions found\", \"suggestions\": [\"Title 1 (Year)\", \"Title 2 (Year)\", \"Title 3 (Year)\"]}. HOWEVER, if the user has specified a year (like 'Titanic (1953)' or 'Titanic 1997'), proceed with analysis of that specific version. Return ONLY the JSON response."
 
     payload = {
       model: ENV.fetch("OPENAI_MODEL", "gpt-4o"),
@@ -78,11 +78,28 @@ class ReviewsController < ApplicationController
         end
 
         if parsed_response&.dig("error")
-          @error = parsed_response["message"]
+          if parsed_response["error"] == "multiple_options"
+            @error = handle_multiple_options_error(parsed_response["suggestions"])
+          else
+            @error = parsed_response["message"]
+          end
         elsif parsed_response
-          @movie_data = parsed_response
-          poster_url = fetch_movie_poster(parsed_response.dig('metadata', 'title'), parsed_response.dig('metadata', 'year'))
-          @movie_data['poster_url'] = poster_url
+          # Check if the AI provided analysis for an ambiguous title and provide options
+          title = parsed_response.dig('metadata', 'title')
+          if title && is_ambiguous_title?(title, @prompt)
+            suggestions = get_movie_suggestions(@prompt)
+            if suggestions.any?
+              @error = handle_multiple_options_error(suggestions)
+            else
+              @movie_data = parsed_response
+              poster_url = fetch_movie_poster(parsed_response.dig('metadata', 'title'), parsed_response.dig('metadata', 'year'))
+              @movie_data['poster_url'] = poster_url
+            end
+          else
+            @movie_data = parsed_response
+            poster_url = fetch_movie_poster(parsed_response.dig('metadata', 'title'), parsed_response.dig('metadata', 'year'))
+            @movie_data['poster_url'] = poster_url
+          end
         else
           @error = "Invalid response format from AI. Please try again."
         end
@@ -136,37 +153,62 @@ class ReviewsController < ApplicationController
   end
 
   def try_omdb_search(title, year)
-    search_query = URI.encode_www_form_component(title)
-    search_url = "http://www.omdbapi.com/?apikey=#{ENV['OMDB_API_KEY']}&t=#{search_query}"
+    # Try multiple title variations for better matching
+    title_variations = [
+      title,
+      title.gsub(/:\s*/, ': '),  # Normalize colons
+      title.gsub(/Episode\s+I/, 'Episode I'),  # Fix Roman numerals
+      title.gsub(/Episode\s+II/, 'Episode II'),
+      title.gsub(/Episode\s+III/, 'Episode III'),
+      title.gsub(/Episode\s+IV/, 'Episode IV'),
+      title.gsub(/Episode\s+V/, 'Episode V'),
+      title.gsub(/Episode\s+VI/, 'Episode VI'),
+      title.gsub(/Episode\s+VII/, 'Episode VII'),
+      title.gsub(/Episode\s+VIII/, 'Episode VIII'),
+      title.gsub(/Episode\s+IX/, 'Episode IX'),
+      # Star Wars specific variations
+      title.gsub(/Star Wars: The Phantom Menace/, 'Star Wars: Episode I - The Phantom Menace'),
+      title.gsub(/Star Wars: Attack of the Clones/, 'Star Wars: Episode II - Attack of the Clones'),
+      title.gsub(/Star Wars: Revenge of the Sith/, 'Star Wars: Episode III - Revenge of the Sith'),
+      title.gsub(/Star Wars/, 'Star Wars: Episode IV - A New Hope'),
+      title.gsub(/Star Wars: The Empire Strikes Back/, 'Star Wars: Episode V - The Empire Strikes Back'),
+      title.gsub(/Star Wars: Return of the Jedi/, 'Star Wars: Episode VI - Return of the Jedi')
+    ].uniq
 
-    if year.present?
-      search_url += "&y=#{year}"
-    end
+    title_variations.each do |variation|
+      search_query = URI.encode_www_form_component(variation)
+      search_url = "http://www.omdbapi.com/?apikey=#{ENV['OMDB_API_KEY']}&t=#{search_query}"
 
-    begin
-      response = HTTParty.get(search_url, timeout: 10)
-
-      if response.success? && response['Response'] == 'True'
-        poster_url = response['Poster']
-        director = response['Director']
-
-        poster_url = nil if poster_url == 'N/A'
-        director = nil if director == 'N/A'
-
-        if poster_url.present? && poster_url.include?('media-amazon.com')
-          poster_url = poster_url.gsub(/@\._V1_S[XY]\d+\./, '@._V1_SX800.')
-          unless poster_url.include?('SX800')
-            poster_url = poster_url.gsub(/(@\._V1_)(\.\w+)$/, '\1SX800\2')
-          end
-        end
-
-        return {
-          poster_url: poster_url,
-          director: director,
-          found: true
-        }
+      if year.present?
+        search_url += "&y=#{year}"
       end
-    rescue => e
+
+      begin
+        response = HTTParty.get(search_url, timeout: 10)
+
+        if response.success? && response['Response'] == 'True'
+          poster_url = response['Poster']
+          director = response['Director']
+
+          poster_url = nil if poster_url == 'N/A'
+          director = nil if director == 'N/A'
+
+          if poster_url.present? && poster_url.include?('media-amazon.com')
+            poster_url = poster_url.gsub(/@\._V1_S[XY]\d+\./, '@._V1_SX800.')
+            unless poster_url.include?('SX800')
+              poster_url = poster_url.gsub(/(@\._V1_)(\.\w+)$/, '\1SX800\2')
+            end
+          end
+
+          return {
+            poster_url: poster_url,
+            director: director,
+            found: true
+          }
+        end
+      rescue => e
+        # Continue to next variation
+      end
     end
 
     { poster_url: nil, director: nil, found: false }
@@ -202,6 +244,7 @@ class ReviewsController < ApplicationController
           1. FIRST: Validate that the user's input is a legitimate movie or TV show title
              - If the input is obscene, offensive, or clearly not a movie/TV show, return: {"error": "not_acceptable", "message": "Please enter a valid movie or TV show title."}
              - If you cannot find ANY information about the title (not even basic details like year, genre, or platform), return: {"error": "not_found", "message": "Could not find information about this title. Please check the spelling or try a different title."}
+             - CRITICAL: If there are multiple versions of the same title (like "Titanic", "Star Wars", "Batman", "Spider-Man", etc.), you MUST return: {"error": "multiple_options", "message": "Multiple versions found", "suggestions": ["Title 1 (Year)", "Title 2 (Year)", "Title 3 (Year)"]} instead of trying to pick the "best" one
              - IMPORTANT: For recent releases (2024-2025) or upcoming movies, provide analysis with whatever information IS available, even if some fields are incomplete
           2. IMMEDIATELY provide a complete analysis using your knowledge and web search capabilities
           3. Search Reddit for user reviews, discussions, and content concerns
@@ -234,6 +277,15 @@ class ReviewsController < ApplicationController
       - Recent releases may not have extensive review data yet - use available information and note limitations
       - CRITICAL: If you find basic information about a movie (title, year, genre, platform) but lack review scores or detailed analysis, STILL provide the analysis with available data
       - For incomplete data, use "N/A" or reasonable estimates based on genre/rating, and note limitations in the summary
+
+      MULTIPLE OPTIONS EXAMPLES:
+      - If user searches "Titanic" → Return: {"error": "multiple_options", "message": "Multiple versions found", "suggestions": ["Titanic (1997)", "Titanic (1953)", "Titanic (TV series)"]}
+      - If user searches "Star Wars" → Return: {"error": "multiple_options", "message": "Multiple versions found", "suggestions": ["Star Wars (1977)", "Star Wars: The Force Awakens (2015)", "Star Wars: The Last Jedi (2017)"]}
+      - If user searches "Batman" → Return: {"error": "multiple_options", "message": "Multiple versions found", "suggestions": ["Batman (1989)", "The Dark Knight (2008)", "Batman Begins (2005)"]}
+      - If user searches "Titanic (1953)" → Proceed with analysis of the 1953 version
+      - If user searches "Titanic 1997" → Proceed with analysis of the 1997 version
+      - If user searches "Star Wars 1977" → Proceed with analysis of the original 1977 film
+      - If user searches "Batman 1989" → Proceed with analysis of the 1989 version
 
       Required JSON structure:
       {
@@ -317,6 +369,20 @@ class ReviewsController < ApplicationController
     "• Searching for a different movie or TV show"
   end
 
+  def handle_multiple_options_error(suggestions)
+    if suggestions&.any?
+      suggestion_links = suggestions.map { |s|
+        "<a href='#' class='suggestion-link' data-title='#{s}'>#{s}</a>"
+      }.join("\n")
+
+      "Multiple versions found! Please choose which one you're looking for:\n\n" +
+      suggestion_links + "\n\n" +
+      "Click on any title above to search for it, or try being more specific (like 'Titanic 1997')."
+    else
+      "Multiple versions found, but we couldn't generate suggestions. Please try being more specific (like 'Titanic 1997' or 'Star Wars 1977')."
+    end
+  end
+
   def handle_empty_response_error(prompt)
     suggestions = get_movie_suggestions(prompt)
 
@@ -338,6 +404,28 @@ class ReviewsController < ApplicationController
       "• Using the full title\n" +
       "• Searching for a more well-known movie or TV show"
     end
+  end
+
+  def is_ambiguous_title?(title, prompt)
+    return false if title.blank? || prompt.blank?
+
+    # If the prompt contains a year in parentheses or specific year, it's not ambiguous
+    if prompt.match?(/\(\d{4}\)/) || prompt.match?(/\b(19|20)\d{2}\b/) || prompt.match?(/\d{4}/)
+      return false
+    end
+
+    # Check if the prompt is a common ambiguous title
+    ambiguous_titles = [
+      'titanic', 'star wars', 'batman', 'spiderman', 'superman', 'avengers',
+      'halloween', 'friday the 13th', 'scream', 'exorcist', 'conjuring',
+      'insidious', 'annabelle', 'it', 'sinister', 'paranormal activity',
+      'lord of the rings', 'game of thrones', 'the walking dead', 'stranger things',
+      'mandalorian', 'witcher', 'squid game', 'bridgerton', 'euphoria', 'yellowstone',
+      'the office', 'friends', 'seinfeld', 'breaking bad', 'law and order', 'csi', 'ncis'
+    ]
+
+    prompt_clean = prompt.downcase.gsub(/[^a-z0-9]/, '')
+    ambiguous_titles.any? { |ambiguous| prompt_clean.include?(ambiguous) }
   end
 
   def get_movie_suggestions(prompt)
