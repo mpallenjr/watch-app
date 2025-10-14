@@ -1,0 +1,427 @@
+- content_for :title, "Permission to Watch?"
+
+- content_for :head do
+  script type="application/ld+json"
+    | {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Watch App",
+        "description": "Get AI-powered Movie, Television, and Media reviews. Ensure you're prepared to give permission to watch.",
+        "url": "#{request.url}",
+        "applicationCategory": "Entertainment",
+        "operatingSystem": "Web Browser",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+
+.container
+  .logo-container
+    = image_tag "permission-to-watch.png", alt: "Permission to Watch", class: "logo"
+
+  - if flash[:alert]
+    .alert= flash[:alert]
+
+  = form_with url: reviews_path, method: :post, local: true, data: { turbo: false }, class: "prompt-form" do |f|
+    .field
+      = f.text_field :prompt, placeholder: "Enter movie or TV show title...", class: "field-input", value: @error ? @prompt : nil, id: "movie-search-input"
+      .suggestions-container.hidden#suggestions-container
+        .suggestions-list#suggestions-list
+
+    .actions
+      = f.submit "Search", class: "submit-btn", id: "submit-btn"
+      button.clear-btn#clear-btn type="button" Clear
+      .loading-spinner.hidden
+        .spinner
+
+  / DEBUG: Check if Clear button is rendered
+  javascript:
+    console.log('🔍 DEBUG: Clear button in HTML:', document.getElementById('clear-btn'));
+    console.log('🔍 DEBUG: All buttons:', document.querySelectorAll('button'));
+
+  - if @movie_data
+    - content_for :head do
+      script type="application/ld+json"
+        | {
+            "@context": "https://schema.org",
+            "@type": "Review",
+            "itemReviewed": {
+              "@type": "Movie",
+              "name": "#{@movie_data.dig('metadata', 'title')}",
+              "datePublished": "#{@movie_data.dig('metadata', 'year')}",
+              "director": {
+                "@type": "Person",
+                "name": "#{@movie_data.dig('metadata', 'director')}"
+              },
+              "duration": "PT#{@movie_data.dig('metadata', 'runtime_minutes')}M"
+            },
+            "reviewRating": {
+              "@type": "Rating",
+              "ratingValue": "#{@movie_data.dig('categorical_scores', 'overall_content_score')}",
+              "bestRating": "10"
+            },
+            "author": {
+              "@type": "Organization",
+              "name": "Watch App AI"
+            },
+            "reviewBody": "#{@movie_data.dig('review', 'viewer_summary')}"
+          }
+    .movie-review-modal
+      .modal-content
+        .close-btn ×
+        .hero-banner
+          - poster_url = @movie_data.dig("poster_url")
+          - if poster_url.present?
+            .banner-image style="background-image: url('#{poster_url}')"
+          - else
+            .banner-image.no-poster-banner
+              .banner-placeholder
+                .poster-icon 🎬
+                .poster-text No poster available
+        .movie-info-banner
+          .info-grid
+            .info-item
+              .info-label Title
+              .info-value= @movie_data.dig("metadata", "title")
+            .info-item
+              .info-label year
+              .info-value= @movie_data.dig("metadata", "year")
+            .info-item
+              .info-label rating
+              .info-value= @movie_data.dig("metadata", "mpa_rating")
+            .info-item
+              .info-label director
+              .info-value= @movie_data.dig("metadata", "director")
+            .info-item
+              .info-label runtime
+              .info-value= "#{@movie_data.dig('metadata', 'runtime_minutes')} min"
+            .info-item
+              .info-label cast
+              .info-value= @movie_data.dig("metadata", "cast")&.first(3)&.join(", ")
+
+        .review-sections
+          .content-scores-section
+            h3 Content Analysis
+            - scores = @movie_data.dig("categorical_scores") || {}
+            - overall_score = scores["overall_content_score"]
+            - if overall_score
+              .content-score-item.highest-concern-item
+                .category-label Overall
+                .score-bar
+                  .score-fill style="width: #{overall_score * 10}%"
+                  .score-number= overall_score
+                .score-explanation= @movie_data.dig("analysis_by_category", "overall_content_score")
+                .highest-concern-insight= "#{@movie_data.dig('review', 'viewer_summary')&.split('.')&.first}."
+
+            .content-scores-grid
+              - scores.each do |category, score|
+                - next if category == "overall_content_score"
+                .content-score-item
+                  .category-label= category.titleize
+                  .score-bar
+                    .score-fill style="width: #{score * 10}%"
+                    .score-number= score
+                  .score-explanation= @movie_data.dig("analysis_by_category", category)
+
+          .scores-section
+            h3 Platform Ratings
+            .scores-grid
+              .score-item
+                .label Rotten Tomatoes
+                .score= @movie_data.dig('aggregated_review', 'rotten_tomatoes', 'approval_percentage').present? ? @movie_data.dig('aggregated_review', 'rotten_tomatoes', 'approval_percentage') : "-"
+              .score-item
+                .label Metacritic
+                .score= @movie_data.dig("aggregated_review", "metacritic", "score").present? ? @movie_data.dig("aggregated_review", "metacritic", "score") : "-"
+              .score-item
+                .label CinemaScore
+                .score= @movie_data.dig("aggregated_review", "cinema_score").present? ? @movie_data.dig("aggregated_review", "cinema_score") : "-"
+
+          .review-section
+            h3 Viewership Review
+            .viewership-summary= @movie_data.dig("review", "viewer_summary")
+
+            .top-concerns
+              h4 Three Things
+              .concerns-grid
+                - @movie_data.dig("review", "parent_guidance")&.each do |guidance|
+                  .concern-card= guidance
+
+  - if @error
+    .error-section
+      h2 Whoops!
+      .error-content
+        - if @error.include?("Could not find information about this title")
+          | Could not find information about this title.
+          br
+          strong Please check the spelling or try a different title.
+        - else
+          = raw(@error)
+
+javascript:
+  document.addEventListener('DOMContentLoaded', function() {
+    console.log('DOM loaded, setting up real-time search');
+    const form = document.querySelector('.prompt-form');
+    const submitBtn = document.getElementById('submit-btn');
+    const loadingSpinner = document.querySelector('.loading-spinner');
+    const modal = document.querySelector('.movie-review-modal');
+    const closeBtn = document.querySelector('.close-btn');
+                let inputField = document.getElementById('movie-search-input');
+                const suggestionsContainer = document.getElementById('suggestions-container');
+                const suggestionsList = document.getElementById('suggestions-list');
+                const clearBtn = document.getElementById('clear-btn');
+
+    console.log('Elements found:', {
+      form: !!form,
+      submitBtn: !!submitBtn,
+      loadingSpinner: !!loadingSpinner,
+      modal: !!modal,
+      closeBtn: !!closeBtn,
+      inputField: !!inputField,
+      suggestionsContainer: !!suggestionsContainer,
+      suggestionsList: !!suggestionsList,
+      clearBtn: !!clearBtn
+    });
+
+    // Debug: Check if input field has correct ID
+    if (inputField) {
+      console.log('🔍 Input field ID:', inputField.id);
+      console.log('🔍 Input field element:', inputField);
+    } else {
+      console.error('❌ Input field NOT found!');
+      // Try alternative selectors
+      const altInput = document.querySelector('input[name="prompt"]');
+      console.log('🔍 Alternative input found:', !!altInput, altInput);
+      if (altInput) {
+        console.log('🔄 Using alternative input field');
+        inputField = altInput;
+      }
+    }
+
+    // Additional debugging for suggestions elements
+    if (suggestionsContainer) {
+      console.log('🎯 suggestionsContainer found:', suggestionsContainer);
+      console.log('🎯 suggestionsContainer initial classes:', suggestionsContainer.classList.toString());
+    } else {
+      console.error('❌ suggestionsContainer NOT found!');
+    }
+
+    if (suggestionsList) {
+      console.log('🎯 suggestionsList found:', suggestionsList);
+    } else {
+      console.error('❌ suggestionsList NOT found!');
+    }
+
+    let searchTimeout;
+    let currentSearch = '';
+
+    // Real-time search as user types
+    if (inputField) {
+      console.log('Setting up real-time search for input field');
+      console.log('🔍 Input field element for event listener:', inputField);
+
+      inputField.addEventListener('input', function() {
+        const query = this.value.trim();
+        console.log('📝 Input changed:', query, 'Length:', query.length);
+
+        // Clear previous timeout
+        if (searchTimeout) {
+          console.log('⏰ Clearing previous timeout');
+          clearTimeout(searchTimeout);
+        }
+
+        // Hide suggestions if input is empty
+        if (query.length < 2) {
+          console.log('❌ Query too short, hiding suggestions');
+          hideSuggestions();
+          return;
+        }
+
+        // Debounce search - wait 300ms after user stops typing
+        console.log('⏰ Setting timeout for search in 300ms');
+        searchTimeout = setTimeout(() => {
+          if (query !== currentSearch) {
+            console.log('🔍 Timeout triggered, searching for:', query);
+            currentSearch = query;
+            searchMovies(query);
+          } else {
+            console.log('⏭️ Skipping search - same as current search');
+          }
+        }, 300);
+      });
+
+      // Hide suggestions when clicking outside
+      document.addEventListener('click', function(e) {
+        if (!inputField.contains(e.target) && !suggestionsContainer.contains(e.target)) {
+          hideSuggestions();
+        }
+      });
+    }
+
+    function searchMovies(query) {
+      console.log('🔍 searchMovies called with query:', query);
+
+      const csrfToken = document.querySelector('meta[name="csrf-token"]');
+      if (!csrfToken) {
+        console.error('❌ CSRF token not found');
+        hideSuggestions();
+        return;
+      }
+
+      console.log('✅ CSRF token found, making request...');
+
+      fetch('/reviews/search_suggestions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken.getAttribute('content'),
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({ query: query })
+      })
+      .then(response => {
+        console.log('📡 Response received:', response.status, response.statusText);
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+      })
+      .then(data => {
+        console.log('📋 Search suggestions response:', data);
+        console.log('📋 Suggestions count:', data.suggestions ? data.suggestions.length : 'undefined');
+
+        if (data.suggestions && data.suggestions.length > 0) {
+          console.log('✅ Showing suggestions:', data.suggestions);
+          showSuggestions(data.suggestions);
+        } else {
+          console.log('❌ No suggestions to show, hiding container');
+          hideSuggestions();
+        }
+      })
+      .catch(error => {
+        console.error('❌ Search error:', error);
+        hideSuggestions();
+      });
+    }
+
+    function showSuggestions(suggestions) {
+      console.log('🎯 showSuggestions called with:', suggestions);
+      console.log('🎯 suggestionsList element:', suggestionsList);
+      console.log('🎯 suggestionsContainer element:', suggestionsContainer);
+
+      suggestionsList.innerHTML = '';
+
+      suggestions.forEach(suggestion => {
+        const suggestionItem = document.createElement('div');
+        suggestionItem.className = 'suggestion-item';
+        suggestionItem.textContent = suggestion;
+        suggestionItem.addEventListener('click', function() {
+          console.log('🎯 Suggestion clicked:', suggestion);
+          console.log('🎯 Input field value before setting:', inputField.value);
+
+          inputField.value = suggestion;
+          console.log('🎯 Input field value after setting:', inputField.value);
+
+          hideSuggestions();
+
+          // Show loading animation and disable form
+          console.log('🔄 Showing loading animation for suggestion click');
+          console.log('🔄 Elements before loading:', {
+            loadingSpinner: !!loadingSpinner,
+            form: !!form,
+            submitBtn: !!submitBtn,
+            inputField: !!inputField
+          });
+
+          loadingSpinner.classList.remove('hidden');
+          form.classList.add('loading');
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Analyzing...';
+          // Don't disable input field - it prevents form submission!
+
+          console.log('🔄 Loading state applied:', {
+            spinnerHidden: loadingSpinner.classList.contains('hidden'),
+            formHasLoading: form.classList.contains('loading'),
+            submitBtnDisabled: submitBtn.disabled,
+            inputFieldValue: inputField.value
+          });
+
+          // Add a small delay to ensure the loading state is visible
+          setTimeout(() => {
+            console.log('⏰ About to submit form');
+            console.log('⏰ Form action:', form.action);
+            console.log('⏰ Form method:', form.method);
+            console.log('⏰ Input field value at submit:', inputField.value);
+            console.log('⏰ Form data:', new FormData(form));
+
+            form.submit();
+          }, 100);
+        });
+        suggestionsList.appendChild(suggestionItem);
+      });
+
+      suggestionsContainer.classList.remove('hidden');
+      console.log('✅ Suggestions container shown, classList:', suggestionsContainer.classList.toString());
+    }
+
+                function hideSuggestions() {
+                  console.log('🚫 hideSuggestions called');
+                  suggestionsContainer.classList.add('hidden');
+                  console.log('✅ Suggestions container hidden, classList:', suggestionsContainer.classList.toString());
+                }
+
+            // Clear button functionality
+            if (clearBtn) {
+              console.log('✅ Clear button found:', clearBtn);
+              console.log('✅ Clear button visible:', clearBtn.offsetParent !== null);
+              console.log('✅ Clear button display:', window.getComputedStyle(clearBtn).display);
+              console.log('✅ Clear button visibility:', window.getComputedStyle(clearBtn).visibility);
+
+              clearBtn.addEventListener('click', function() {
+                console.log('🧹 Clear button clicked');
+                inputField.value = '';
+                hideSuggestions();
+
+                // Reset any loading state
+                loadingSpinner.classList.add('hidden');
+                form.classList.remove('loading');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Search';
+
+                // Focus back on input field
+                inputField.focus();
+
+                console.log('🧹 Form cleared and reset');
+              });
+            } else {
+              console.error('❌ Clear button NOT found!');
+              console.error('❌ Available buttons:', document.querySelectorAll('button'));
+            }
+
+        form.addEventListener('submit', function(e) {
+          console.log('📝 Form submit event triggered');
+          console.log('📝 Event type:', e.type);
+          console.log('📝 Form action:', form.action);
+          console.log('📝 Form method:', form.method);
+          console.log('📝 Input field value:', inputField.value);
+          console.log('📝 Form data:', new FormData(form));
+
+          hideSuggestions();
+          loadingSpinner.classList.remove('hidden');
+          form.classList.add('loading');
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Analyzing...';
+        });
+
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function() {
+        modal.style.display = 'none';
+      });
+    }
+
+    if (modal) {
+      modal.style.display = 'block';
+    }
+  });

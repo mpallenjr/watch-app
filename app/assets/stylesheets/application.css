@@ -98,6 +98,98 @@ h2 {
   box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
 }
 
+.field-input:disabled {
+  background-color: #f8f9fa;
+  color: #6c757d;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.submit-btn:disabled {
+  background-color: #6c757d;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.clear-btn {
+  background-color: transparent;
+  color: #6c757d;
+  border: 2px solid #6c757d;
+  padding: 6px 24px;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  width: 100%;
+  margin-top: 12px;
+  display: block !important;
+  visibility: visible !important;
+}
+
+.clear-btn:hover {
+  background-color: #6c757d;
+  color: white;
+}
+
+.clear-btn:active {
+  background-color: #5a6268;
+  border-color: #5a6268;
+}
+
+.prompt-form.loading {
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.prompt-form.loading .field-input {
+  background-color: #f8f9fa;
+  color: #6c757d;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.suggestions-container {
+  position: relative;
+  width: 100%;
+}
+
+.suggestions-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: white;
+  border: 2px solid #e1e8ed;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.suggestion-item {
+  padding: 12px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid #f1f3f4;
+  font-size: 0.95rem;
+  color: #2c3e50;
+  transition: background-color 0.2s ease;
+}
+
+.suggestion-item:hover {
+  background-color: #f8f9fa;
+}
+
+.suggestion-item:last-child {
+  border-bottom: none;
+}
+
+.suggestions-container.hidden {
+  display: none;
+}
+
 .movie-review-modal {
   position: fixed;
   top: 0;
